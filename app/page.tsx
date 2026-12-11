@@ -18,7 +18,9 @@ export default function Home() {
   const [sex, setSex] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [authMode, setAuthMode] = useState<"signup" | "login" | "recovery" | "update-password">("signup");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -38,8 +40,9 @@ export default function Home() {
       setSession(current);
       if (current) void loadTeam(current.user.id); else setLoading(false);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, current) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, current) => {
       if (!alive) return;
+      if (event === "PASSWORD_RECOVERY") setAuthMode("update-password");
       setSession(current);
       setTeam(null);
       if (current) window.setTimeout(() => { if (alive) void loadTeam(current.user.id); }, 0);
@@ -52,13 +55,38 @@ export default function Home() {
     event.preventDefault();
     if (!supabase) return;
     setBusy(true); setMessage("");
+
+    if (authMode === "recovery") {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+      setBusy(false);
+      setMessage(error ? error.message : "Se houver uma conta para este e-mail, enviaremos um link para redefinir a senha.");
+      return;
+    }
+
+    if (authMode === "update-password") {
+      if (newPassword !== confirmNewPassword) {
+        setBusy(false); setMessage("As senhas não coincidem."); return;
+      }
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) { setBusy(false); setMessage(error.message); return; }
+      await supabase.auth.signOut();
+      setSession(null); setTeam(null); setAuthMode("login"); setPassword(""); setNewPassword(""); setConfirmNewPassword(""); setBusy(false);
+      setMessage("Senha atualizada. Entre com sua nova senha.");
+      return;
+    }
+
     const result = authMode === "signup"
       ? await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName.trim(), sex } } })
       : await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
-    if (result.error) { setMessage(result.error.message); return; }
+    if (result.error) {
+      setMessage(result.error.message === "User already registered"
+        ? "Este e-mail não pôde ser cadastrado. Se você já tem uma conta, entre nela."
+        : result.error.message);
+      return;
+    }
     if (authMode === "signup" && !result.data.session) {
-      setMessage("Conta criada! Confira seu e-mail para confirmar o cadastro e depois entre.");
+      setMessage("Se o cadastro puder ser concluído, você receberá um e-mail de confirmação. Se já tem conta, entre.");
     } else setMessage(authMode === "signup" ? "Conta criada. Agora escolha o nome e as cores do time." : "Você entrou. Vamos ao seu time!");
   }
 
@@ -81,7 +109,7 @@ export default function Home() {
     <main className="page-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="O Dono do Banco, início"><span className="brand-mark">B</span><span>O DONO DO BANCO</span></a>
-        {session ? <button className="login-link text-button" onClick={handleSignOut}>Sair da conta <span aria-hidden="true">↗</span></button> : <a className="login-link" href="#conta">Já tenho conta <span aria-hidden="true">↗</span></a>}
+        {session ? <button className="login-link text-button" onClick={handleSignOut}>Sair da conta <span aria-hidden="true">↗</span></button> : <button className="login-link text-button" onClick={() => { setAuthMode("login"); setMessage(""); }}>Já tenho conta <span aria-hidden="true">↗</span></button>}
       </header>
 
       <section className="hero" aria-labelledby="hero-title">
@@ -92,20 +120,30 @@ export default function Home() {
 
       <section className="setup-card" aria-labelledby="setup-title">
         <div className="card-heading">
-          <div><p className="step-label">{session ? "SEU TIME" : "PRIMEIRO PASSO"} <span>01 / 01</span></p><h2 id="setup-title">{session ? (team ? "Edite a identidade do time" : "Crie a identidade do time") : (authMode === "signup" ? "Crie sua conta" : "Entre na sua conta")}</h2></div>
+          <div><p className="step-label">{session ? "SEU TIME" : authMode === "recovery" ? "RECUPERAÇÃO DE CONTA" : authMode === "update-password" ? "NOVA SENHA" : "PRIMEIRO PASSO"} <span>01 / 01</span></p><h2 id="setup-title">{authMode === "recovery" ? "Recupere sua conta" : authMode === "update-password" ? "Defina uma nova senha" : session ? (team ? "Edite a identidade do time" : "Crie a identidade do time") : authMode === "signup" ? "Crie sua conta" : "Entre na sua conta"}</h2></div>
           <div className="shirt" style={{ backgroundColor: teamColor }} aria-hidden="true"><span /></div>
         </div>
 
         {!supabase ? <div className="team-form"><p className="status-message">Preencha a URL e a chave pública do Supabase no arquivo <code>.env.local</code> e reinicie o servidor.</p></div>
           : loading ? <div className="team-form"><p className="status-message">Carregando...</p></div>
+          : authMode === "update-password" && session ? <form className="team-form" onSubmit={handleAuth}>
+            <label htmlFor="new-password">Nova senha</label><input id="new-password" type="password" autoComplete="new-password" minLength={6} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Pelo menos 6 caracteres" />
+            <label htmlFor="confirm-new-password" className="spaced-label">Confirme a nova senha</label><input id="confirm-new-password" type="password" autoComplete="new-password" minLength={6} required value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} placeholder="Digite a senha novamente" />
+            {message && <p className="status-message" role="status">{message}</p>}
+            <button type="submit" className="submit-button" disabled={busy}>{busy ? "Atualizando..." : "Salvar nova senha"}<span aria-hidden="true">→</span></button>
+          </form>
           : !session ? <form id="conta" className="team-form" onSubmit={handleAuth}>
+            {authMode === "recovery" && <><label htmlFor="recovery-email">E-mail da sua conta</label><input id="recovery-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@exemplo.com" />{message && <p className="status-message" role="status">{message}</p>}<button type="submit" className="submit-button" disabled={busy}>{busy ? "Enviando..." : "Enviar link de recuperação"}<span aria-hidden="true">→</span></button><p className="switch-auth"><button type="button" onClick={() => { setAuthMode("login"); setMessage(""); }}>Voltar para entrar</button></p></>}
+            {authMode !== "recovery" && <>
             {authMode === "signup" && <><label htmlFor="full-name">Seu nome</label><input id="full-name" type="text" autoComplete="name" required maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Como podemos te chamar?" /></>}
             {authMode === "signup" && <><label htmlFor="sex" className="spaced-label">Sexo</label><select id="sex" required value={sex} onChange={(event) => setSex(event.target.value)}><option value="" disabled>Selecione</option><option value="masculino">Masculino</option><option value="feminino">Feminino</option></select></>}
             <label htmlFor="email">E-mail</label><input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@exemplo.com" />
             <label htmlFor="password" className="spaced-label">Senha</label><input id="password" type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Pelo menos 6 caracteres" />
             {message && <p className="status-message" role="status">{message}</p>}
             <button type="submit" className="submit-button" disabled={busy}>{busy ? "Aguarde..." : authMode === "signup" ? "Criar conta" : "Entrar"}<span aria-hidden="true">→</span></button>
+            {authMode === "login" && <p className="switch-auth"><button type="button" onClick={() => { setAuthMode("recovery"); setMessage(""); }}>Esqueci minha senha</button></p>}
             <p className="switch-auth">{authMode === "signup" ? "Já tem uma conta?" : "Ainda não tem conta?"} <button type="button" onClick={() => { setAuthMode(authMode === "signup" ? "login" : "signup"); setMessage(""); }}>{authMode === "signup" ? "Entrar" : "Criar conta"}</button></p>
+            </>}
           </form>
           : <form className="team-form" onSubmit={handleTeam}>
             <label htmlFor="team-name">Nome do time</label><input id="team-name" name="team-name" placeholder="Ex.: Resenha FC" maxLength={30} minLength={2} required value={teamName} onChange={(event) => setTeamName(event.target.value)} />
