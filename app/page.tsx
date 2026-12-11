@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createSupabaseClient } from "@/lib/supabase";
 
@@ -16,11 +16,13 @@ export default function Home() {
   const [teamColor, setTeamColor] = useState("#d9fb57");
   const [fullName, setFullName] = useState("");
   const [sex, setSex] = useState("");
+  const [sexOpen, setSexOpen] = useState(false);
+  const sexSelectRef = useRef<HTMLDivElement>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [authMode, setAuthMode] = useState<"signup" | "login" | "recovery" | "update-password">("signup");
+  const [authMode, setAuthMode] = useState<"signup" | "login" | "recovery" | "update-password">("login");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -51,9 +53,19 @@ export default function Home() {
     return () => { alive = false; subscription.unsubscribe(); };
   }, [supabase]);
 
+  useEffect(() => {
+    if (!sexOpen) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!sexSelectRef.current?.contains(event.target as Node)) setSexOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [sexOpen]);
+
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
+    if (authMode === "signup" && !sex) { setMessage("Selecione o sexo."); return; }
     setBusy(true); setMessage("");
 
     if (authMode === "recovery") {
@@ -107,21 +119,27 @@ export default function Home() {
 
   return (
     <main className="page-shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="O Dono do Banco, início"><span className="brand-mark">B</span><span>O DONO DO BANCO</span></a>
-        {session ? <button className="login-link text-button" onClick={handleSignOut}>Sair da conta <span aria-hidden="true">↗</span></button> : <button className="login-link text-button" onClick={() => { setAuthMode("login"); setMessage(""); }}>Já tenho conta <span aria-hidden="true">↗</span></button>}
-      </header>
-
-      <section className="hero" aria-labelledby="hero-title">
-        <p className="eyebrow"><span /> SEU TIME COMEÇA AQUI</p>
-        <h1 id="hero-title">O banco é seu.<br /><span>O time também.</span></h1>
-        <p className="intro">Crie sua conta, dê um nome ao seu time e escolha as cores que vão entrar em campo.</p>
+      <section className="visual-panel" aria-labelledby="hero-title">
+        <p className="established">EST. 2026</p>
+        <div className="visual-copy">
+          <h1 id="hero-title">O DONO<br />DO BANCO</h1>
+          <span className="italy-stripe" aria-hidden="true" />
+          <p className="manifesto">O banco é seu, o time também. Futebol é de quem joga.</p>
+        </div>
+        <ol className="steps" aria-label="Como funciona">
+          <li><span>01 ·</span> Crie seu time</li>
+          <li><span>02 ·</span> Monte o elenco</li>
+          <li><span>03 ·</span> Seja o dono</li>
+        </ol>
       </section>
 
-      <section className="setup-card" aria-labelledby="setup-title">
+      <section className="auth-panel" aria-label="Acesso à conta">
+        {session && <header className="topbar">
+          <button className="login-link text-button" onClick={handleSignOut}>Sair da conta <span aria-hidden="true">↗</span></button>
+        </header>}
+        <section className="setup-card" aria-labelledby="setup-title">
         <div className="card-heading">
-          <div><p className="step-label">{session ? "SEU TIME" : authMode === "recovery" ? "RECUPERAÇÃO DE CONTA" : authMode === "update-password" ? "NOVA SENHA" : "PRIMEIRO PASSO"} <span>01 / 01</span></p><h2 id="setup-title">{authMode === "recovery" ? "Recupere sua conta" : authMode === "update-password" ? "Defina uma nova senha" : session ? (team ? "Edite a identidade do time" : "Crie a identidade do time") : authMode === "signup" ? "Crie sua conta" : "Entre na sua conta"}</h2></div>
-          <div className="shirt" style={{ backgroundColor: teamColor }} aria-hidden="true"><span /></div>
+          <div><p className="step-label">{session ? "SEU TIME" : authMode === "recovery" ? "RECUPERAÇÃO DE CONTA" : authMode === "update-password" ? "NOVA SENHA" : "TESSERA DO SÓCIO · Nº 0001"}</p><h2 id="setup-title">{authMode === "recovery" ? "Recupere sua conta" : authMode === "update-password" ? "Defina uma nova senha" : session ? (team ? "Edite a identidade do time" : "Crie a identidade do time") : authMode === "signup" ? "Crie sua conta" : "Entre na sua conta"}</h2></div>
         </div>
 
         {!supabase ? <div className="team-form"><p className="status-message">Preencha a URL e a chave pública do Supabase no arquivo <code>.env.local</code> e reinicie o servidor.</p></div>
@@ -136,8 +154,18 @@ export default function Home() {
             {authMode === "recovery" && <><label htmlFor="recovery-email">E-mail da sua conta</label><input id="recovery-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@exemplo.com" />{message && <p className="status-message" role="status">{message}</p>}<button type="submit" className="submit-button" disabled={busy}>{busy ? "Enviando..." : "Enviar link de recuperação"}<span aria-hidden="true">→</span></button><p className="switch-auth"><button type="button" onClick={() => { setAuthMode("login"); setMessage(""); }}>Voltar para entrar</button></p></>}
             {authMode !== "recovery" && <>
             {authMode === "signup" && <><label htmlFor="full-name">Seu nome</label><input id="full-name" type="text" autoComplete="name" required maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Como podemos te chamar?" /></>}
-            {authMode === "signup" && <><label htmlFor="sex" className="spaced-label">Sexo</label><select id="sex" required value={sex} onChange={(event) => setSex(event.target.value)}><option value="" disabled>Selecione</option><option value="masculino">Masculino</option><option value="feminino">Feminino</option></select></>}
-            <label htmlFor="email">E-mail</label><input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@exemplo.com" />
+            {authMode === "signup" && <>
+              <label id="sex-label" htmlFor="sex" className="spaced-label">Sexo</label>
+              <div className="select-wrapper" ref={sexSelectRef}>
+                <button id="sex" type="button" className="select-control" role="combobox" aria-labelledby="sex-label" aria-haspopup="listbox" aria-controls="sex-options" aria-expanded={sexOpen} onClick={() => setSexOpen((open) => !open)}>
+                  <span className={sex ? "" : "select-placeholder"}>{sex ? sex[0].toUpperCase() + sex.slice(1) : "Selecione"}</span><span className="select-chevron" aria-hidden="true">⌄</span>
+                </button>
+                {sexOpen && <div id="sex-options" className="select-options" role="listbox" aria-labelledby="sex-label">
+                  {["masculino", "feminino"].map((option) => <button key={option} type="button" role="option" aria-selected={sex === option} className="select-option" onClick={() => { setSex(option); setSexOpen(false); }}>{option[0].toUpperCase() + option.slice(1)}</button>)}
+                </div>}
+              </div>
+            </>}
+            <label htmlFor="email" className="spaced-label">E-mail</label><input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@exemplo.com" />
             <label htmlFor="password" className="spaced-label">Senha</label><input id="password" type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Pelo menos 6 caracteres" />
             {message && <p className="status-message" role="status">{message}</p>}
             <button type="submit" className="submit-button" disabled={busy}>{busy ? "Aguarde..." : authMode === "signup" ? "Criar conta" : "Entrar"}<span aria-hidden="true">→</span></button>
@@ -154,8 +182,8 @@ export default function Home() {
             <p className="form-note">Leva menos de um minuto. Você pode mudar tudo depois.</p>
           </form>}
         <div className="card-footer"><span>⚽</span> Um time. Uma torcida. A sua história.</div>
+        </section>
       </section>
-      <footer className="site-footer"><span>O DONO DO BANCO</span><span>FUTEBOL É DE QUEM JOGA.</span></footer>
     </main>
   );
 }
