@@ -65,7 +65,7 @@ create table if not exists public.players (
 
   overall smallint not null check (overall between 1 and 99),
   potential smallint not null check (potential between overall and 99),
-  value_eur bigint not null default 0 check (value_eur >= 0),
+  value_brl bigint not null default 0 check (value_brl >= 0),
   wage_eur integer not null default 0 check (wage_eur >= 0),
   total_stats smallint not null default 0 check (total_stats >= 0),
   base_stats smallint not null default 0 check (base_stats >= 0),

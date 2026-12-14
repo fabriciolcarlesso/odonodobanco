@@ -101,7 +101,7 @@ insert into public.players (
   portrait_url, primary_position, positions, best_position, best_overall, position_overalls,
   preferred_foot, weak_foot, skill_moves, international_reputation, attacking_work_rate,
   defensive_work_rate, body_type, body_type_code, real_face, player_tags, player_traits,
-  overall, potential, value_eur, wage_eur, total_stats, base_stats,
+  overall, potential, value_brl, wage_eur, total_stats, base_stats,
   pace, shooting, passing, dribbling, defending, physic,
   attacking_crossing, attacking_finishing, attacking_heading_accuracy, attacking_short_passing,
   attacking_volleys, skill_dribbling, skill_curve, skill_fk_accuracy, skill_long_passing,

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faFutbol, faGaugeHigh } from "@fortawesome/free-solid-svg-icons";
+import { faFutbol, faGaugeHigh, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { createSupabaseClient } from "@/lib/supabase";
 
 type Team = { name: string; primary_color: string };
@@ -75,10 +75,14 @@ export default function MyTeam() {
     <main className={`dashboard-shell ${sidebarOpen ? "" : "sidebar-closed"}`}>
       <aside className="dashboard-sidebar" id="dashboard-sidebar">
         <Link className="dashboard-brand" href="/dashboard">O DONO<br />DO BANCO</Link>
-        <p className="dashboard-nav-label">MENU</p>
-        <nav className="dashboard-nav" aria-label="Navegação principal">
+        <p className="dashboard-nav-label">CLUBE</p>
+        <nav className="dashboard-nav" aria-label="Navegação do clube">
           <Link className="dashboard-nav-link" href="/dashboard"><FontAwesomeIcon icon={faGaugeHigh} aria-hidden="true" /> Visão geral</Link>
           <Link className="dashboard-nav-link active" href="/meu-time"><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Meu time</Link>
+        </nav>
+        <p className="dashboard-nav-label dashboard-nav-section-label">ELENCO</p>
+        <nav className="dashboard-nav" aria-label="Navegação do elenco">
+          <Link className="dashboard-nav-link" href="/jogadores"><FontAwesomeIcon icon={faUsers} aria-hidden="true" /> Mercado da Bola</Link>
         </nav>
         <div className="dashboard-sidebar-footer"><span>EST. 2026</span><span>UM TIME. UMA TORCIDA.</span></div>
       </aside>
