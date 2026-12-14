@@ -17,6 +17,8 @@ export default function MyTeam() {
   });
   const [session, setSession] = useState<Session | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [team, setTeam] = useState<Team | null>(null);
   const [teamName, setTeamName] = useState("");
   const [teamColor, setTeamColor] = useState("#d9fb57");
@@ -24,6 +26,28 @@ export default function MyTeam() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const update = () => setIsMobile(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileSidebarOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileSidebarOpen]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -72,24 +96,25 @@ export default function MyTeam() {
   if (!supabase) return <main className="dashboard-loading"><p>Configure a URL e a chave pública do Supabase no arquivo .env.local.</p></main>;
 
   return (
-    <main className={`dashboard-shell ${sidebarOpen ? "" : "sidebar-closed"}`}>
+    <main className={`dashboard-shell ${sidebarOpen ? "" : "sidebar-closed"} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""}`}>
       <aside className="dashboard-sidebar" id="dashboard-sidebar">
-        <Link className="dashboard-brand" href="/dashboard">O DONO<br />DO BANCO</Link>
+        <Link className="dashboard-brand" href="/dashboard" onClick={() => setMobileSidebarOpen(false)}>O DONO<br />DO BANCO</Link>
         <p className="dashboard-nav-label">CLUBE</p>
         <nav className="dashboard-nav" aria-label="Navegação do clube">
-          <Link className="dashboard-nav-link" href="/dashboard"><FontAwesomeIcon icon={faGaugeHigh} aria-hidden="true" /> Visão geral</Link>
-          <Link className="dashboard-nav-link active" href="/meu-time"><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Meu time</Link>
+          <Link className="dashboard-nav-link" href="/dashboard" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faGaugeHigh} aria-hidden="true" /> Visão geral</Link>
+          <Link className="dashboard-nav-link active" href="/meu-time" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Meu time</Link>
         </nav>
         <p className="dashboard-nav-label dashboard-nav-section-label">ELENCO</p>
         <nav className="dashboard-nav" aria-label="Navegação do elenco">
-          <Link className="dashboard-nav-link" href="/jogadores"><FontAwesomeIcon icon={faUsers} aria-hidden="true" /> Mercado da Bola</Link>
+          <Link className="dashboard-nav-link" href="/jogadores" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faUsers} aria-hidden="true" /> Mercado da Bola</Link>
         </nav>
         <div className="dashboard-sidebar-footer"><span>EST. 2026</span><span>UM TIME. UMA TORCIDA.</span></div>
       </aside>
+      {mobileSidebarOpen && <button type="button" className="dashboard-sidebar-backdrop" aria-label="Fechar menu lateral" onClick={() => setMobileSidebarOpen(false)} />}
 
       <section className="dashboard-main">
         <header className="dashboard-topbar">
-          <button type="button" className="sidebar-toggle" aria-label={sidebarOpen ? "Fechar menu lateral" : "Abrir menu lateral"} aria-expanded={sidebarOpen} aria-controls="dashboard-sidebar" onClick={() => setSidebarOpen((open) => !open)}><span/><span/><span/></button>
+          <button type="button" className="sidebar-toggle" aria-label={(isMobile ? mobileSidebarOpen : sidebarOpen) ? "Fechar menu lateral" : "Abrir menu lateral"} aria-expanded={isMobile ? mobileSidebarOpen : sidebarOpen} aria-controls="dashboard-sidebar" onClick={() => isMobile ? setMobileSidebarOpen((open) => !open) : setSidebarOpen((open) => !open)}><span/><span/><span/></button>
           <div className="dashboard-account"><span>{session?.user.email}</span><button type="button" className="dashboard-signout" onClick={handleSignOut}>Sair da conta ↗</button></div>
         </header>
         <div className="dashboard-content">
