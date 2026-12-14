@@ -519,6 +519,7 @@ h2 {
   .dashboard-shell .dashboard-sidebar { position: fixed; z-index: 1101; top: 0; bottom: 0; left: 0; display: flex; width: min(300px, 85vw); min-height: 100svh; visibility: visible; padding: 34px 20px 24px; transform: translateX(-100%); transition: transform .2s ease; }
   .mobile-sidebar-open .dashboard-sidebar { transform: translateX(0); }
   .dashboard-sidebar-backdrop { position: fixed; z-index: 1100; inset: 0; display: block; border: 0; padding: 0; background: #0b1b13bd; }
+  .dashboard-main, .dashboard-content { width: 100%; min-width: 0; }
   .dashboard-topbar { min-height: 56px; padding: 9px 20px; }
   .dashboard-topbar { min-height: 56px; }
   .sidebar-toggle { display: grid; margin-left: -14px; }
@@ -526,9 +527,11 @@ h2 {
   .dashboard-account > span { display: none; }
   .dashboard-content { padding: 22px 20px 38px; }
   .dashboard-welcome { min-height: 160px; padding: 22px; }
+  .dashboard-welcome > div { min-width: 0; }
   .dashboard-welcome h2 { font-size: 28px; }
   .dashboard-team-section { margin-top: 38px; }
   .dashboard-card .team-form { padding-right: 20px; padding-left: 20px; }
+  .team-summary > div { min-width: 0; overflow-wrap: anywhere; }
   .players-heading { align-items: center; margin-bottom: 22px; }
   .players-heading h1 { font-size: 48px; }
   .players-heading > div:first-child > p:last-child { max-width: 260px; font-size: 12px; }
