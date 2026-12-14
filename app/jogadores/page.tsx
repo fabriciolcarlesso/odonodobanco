@@ -16,9 +16,11 @@ type Player = {
   weight_kg: number;
   primary_position: string;
   positions: string[];
+  position_overalls: Record<string, number>;
   overall: number;
   potential: number;
   value_brl: number;
+  wage_eur: number;
   pace: number;
   shooting: number;
   passing: number;
@@ -115,10 +117,29 @@ const positions = [
   ["LF", "Atacante esquerdo"], ["RW", "Ponta direita"], ["RS", "Segundo atacante direito"],
   ["ST", "Atacante central"], ["LS", "Segundo atacante esquerdo"], ["LW", "Ponta esquerda"],
 ] as const;
+const positionAbbreviations: Record<string, string> = {
+  GK: "GOL", SW: "LIB", RWB: "AD", RB: "LD", RCB: "ZD", CB: "ZAG", LCB: "ZE", LB: "LE", LWB: "AE",
+  RDM: "VLD", CDM: "VOL", LDM: "VLE", RM: "MD", RCM: "MCD", CM: "MC", LCM: "MCE", LM: "ME",
+  RAM: "MOD", CAM: "MOC", LAM: "MOE", RF: "ATD", CF: "CA", LF: "ATE", RW: "PD", RS: "SAD",
+  ST: "ATA", LS: "SAE", LW: "PE",
+};
+const positionAbbreviation = (code: string) => positionAbbreviations[code] ?? code;
+const playerFilters = [
+  ["free-pass", "Passe Livre"],
+  ["overall-80", "Overall 80 ou mais"],
+  ["potential-85", "Potencial 85 ou mais"],
+  ["under-21", "Até 21 anos"],
+  ["left-foot", "Canhotos"],
+] as const;
 
 const bodyTypeLabels: Record<string, string> = { Lean: "Magro", Normal: "Normal", Stocky: "Robusto" };
 const workRateLabels: Record<string, string> = { low: "Baixa", medium: "Média", high: "Alta" };
 const brlFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const eurToBrl = 6.2002;
+const monthlySalaryFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const compactBrlFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 0 });
+const monthlySalaryInBrl = (weeklySalaryEur: number) => weeklySalaryEur * 52 / 12 * eurToBrl;
+const formatCompactBrl = (amount: number) => `${compactBrlFormatter.format(amount)}${amount > 0 ? "+" : ""}`;
 
 export default function PlayersPage() {
   const router = useRouter();
@@ -127,14 +148,42 @@ export default function PlayersPage() {
   });
   const [session, setSession] = useState<Session | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [position, setPosition] = useState("all");
+  const [selectedPositions, setSelectedPositions] = useState<string[]>([]);
+  const [activeFilters, setActiveFilters] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
   const [positionOpen, setPositionOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const positionSelectRef = useRef<HTMLDivElement>(null);
+  const filtersSelectRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const update = () => setIsMobile(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileSidebarOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileSidebarOpen]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -144,7 +193,7 @@ export default function PlayersPage() {
     async function loadPlayers() {
       const { data, error: queryError } = await client
         .from("players")
-        .select("id, short_name, age, height_cm, weight_kg, primary_position, positions, overall, potential, value_brl, pace, shooting, passing, dribbling, defending, physic, preferred_foot, weak_foot, skill_moves, attacking_work_rate, defensive_work_rate, body_type, attacking_crossing, attacking_finishing, attacking_heading_accuracy, attacking_short_passing, attacking_volleys, skill_dribbling, skill_curve, skill_fk_accuracy, skill_long_passing, skill_ball_control, movement_acceleration, movement_sprint_speed, movement_agility, movement_reactions, movement_balance, power_shot_power, power_jumping, power_stamina, power_strength, power_long_shots, mentality_aggression, mentality_interceptions, mentality_positioning, mentality_vision, mentality_penalties, mentality_composure, defending_awareness, defending_standing_tackle, defending_sliding_tackle, goalkeeping_diving, goalkeeping_handling, goalkeeping_kicking, goalkeeping_positioning, goalkeeping_reflexes")
+        .select("id, short_name, age, height_cm, weight_kg, primary_position, positions, position_overalls, overall, potential, value_brl, wage_eur, pace, shooting, passing, dribbling, defending, physic, preferred_foot, weak_foot, skill_moves, attacking_work_rate, defensive_work_rate, body_type, attacking_crossing, attacking_finishing, attacking_heading_accuracy, attacking_short_passing, attacking_volleys, skill_dribbling, skill_curve, skill_fk_accuracy, skill_long_passing, skill_ball_control, movement_acceleration, movement_sprint_speed, movement_agility, movement_reactions, movement_balance, power_shot_power, power_jumping, power_stamina, power_strength, power_long_shots, mentality_aggression, mentality_interceptions, mentality_positioning, mentality_vision, mentality_penalties, mentality_composure, defending_awareness, defending_standing_tackle, defending_sliding_tackle, goalkeeping_diving, goalkeeping_handling, goalkeeping_kicking, goalkeeping_positioning, goalkeeping_reflexes")
         .is("team_id", null)
         .eq("is_active", true)
         .order("overall", { ascending: false })
@@ -171,13 +220,16 @@ export default function PlayersPage() {
   }, [supabase, router]);
 
   useEffect(() => {
-    if (!positionOpen) return;
+    if (!positionOpen && !filtersOpen) return;
     const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!positionSelectRef.current?.contains(event.target as Node)) setPositionOpen(false);
+      if (!positionSelectRef.current?.contains(event.target as Node) && !filtersSelectRef.current?.contains(event.target as Node)) {
+        setPositionOpen(false);
+        setFiltersOpen(false);
+      }
     };
     document.addEventListener("mousedown", closeOnOutsideClick);
     return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-  }, [positionOpen]);
+  }, [positionOpen, filtersOpen]);
 
   useEffect(() => {
     if (!selectedPlayer) return;
@@ -202,51 +254,81 @@ export default function PlayersPage() {
     const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
     return players.filter((player) => {
       const matchesName = !normalizedSearch || player.short_name.toLocaleLowerCase("pt-BR").includes(normalizedSearch);
-      return matchesName && (position === "all" || player.primary_position === position);
+      const matchesPosition = selectedPositions.length === 0 || selectedPositions.includes(player.primary_position);
+      const matchesSelectedFilters = activeFilters.every((filter) => {
+        if (filter === "free-pass") return player.value_brl === 0 && player.wage_eur === 0;
+        if (filter === "overall-80") return player.overall >= 80;
+        if (filter === "potential-85") return player.potential >= 85;
+        if (filter === "under-21") return player.age <= 21;
+        if (filter === "left-foot") return player.preferred_foot === "left";
+        return true;
+      });
+      return matchesName && matchesPosition && matchesSelectedFilters;
     });
-  }, [players, position, search]);
+  }, [players, selectedPositions, search, activeFilters]);
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(filteredPlayers.length / pageSize));
+  const activePage = Math.min(page, pageCount);
+  const pagePlayers = filteredPlayers.slice((activePage - 1) * pageSize, activePage * pageSize);
 
   if (!supabase) return <main className="dashboard-loading"><p>Configure a URL e a chave pública do Supabase no arquivo .env.local.</p></main>;
 
   return (
-    <main className={`dashboard-shell ${sidebarOpen ? "" : "sidebar-closed"}`}>
+    <main className={`dashboard-shell ${sidebarOpen ? "" : "sidebar-closed"} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""}`}>
       <aside className="dashboard-sidebar" id="dashboard-sidebar">
-        <Link className="dashboard-brand" href="/dashboard">O DONO<br />DO BANCO</Link>
+        <Link className="dashboard-brand" href="/dashboard" onClick={() => setMobileSidebarOpen(false)}>O DONO<br />DO BANCO</Link>
         <p className="dashboard-nav-label">CLUBE</p>
         <nav className="dashboard-nav" aria-label="Navegação do clube">
-          <Link className="dashboard-nav-link" href="/dashboard"><FontAwesomeIcon icon={faGaugeHigh} aria-hidden="true" /> Visão geral</Link>
-          <Link className="dashboard-nav-link" href="/meu-time"><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Meu time</Link>
+          <Link className="dashboard-nav-link" href="/dashboard" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faGaugeHigh} aria-hidden="true" /> Visão geral</Link>
+          <Link className="dashboard-nav-link" href="/meu-time" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Meu time</Link>
         </nav>
         <p className="dashboard-nav-label dashboard-nav-section-label">ELENCO</p>
         <nav className="dashboard-nav" aria-label="Navegação do elenco">
-          <Link className="dashboard-nav-link active" href="/jogadores"><FontAwesomeIcon icon={faUsers} aria-hidden="true" /> Mercado da Bola</Link>
+          <Link className="dashboard-nav-link active" href="/jogadores" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faUsers} aria-hidden="true" /> Mercado da Bola</Link>
         </nav>
         <div className="dashboard-sidebar-footer"><span>EST. 2026</span><span>UM TIME. UMA TORCIDA.</span></div>
       </aside>
+      {mobileSidebarOpen && <button type="button" className="dashboard-sidebar-backdrop" aria-label="Fechar menu lateral" onClick={() => setMobileSidebarOpen(false)} />}
 
       <section className="dashboard-main">
         <header className="dashboard-topbar">
-          <button type="button" className="sidebar-toggle" aria-label={sidebarOpen ? "Fechar menu lateral" : "Abrir menu lateral"} aria-expanded={sidebarOpen} aria-controls="dashboard-sidebar" onClick={() => setSidebarOpen((open) => !open)}><span/><span/><span/></button>
+          <button type="button" className="sidebar-toggle" aria-label={(isMobile ? mobileSidebarOpen : sidebarOpen) ? "Fechar menu lateral" : "Abrir menu lateral"} aria-expanded={isMobile ? mobileSidebarOpen : sidebarOpen} aria-controls="dashboard-sidebar" onClick={() => isMobile ? setMobileSidebarOpen((open) => !open) : setSidebarOpen((open) => !open)}><span/><span/><span/></button>
           <div className="dashboard-account"><span>{session?.user.email}</span><button type="button" className="dashboard-signout" onClick={handleSignOut}>Sair da conta ↗</button></div>
         </header>
 
         <div className="dashboard-content players-content">
           <section className="players-heading">
-            <div><p className="dashboard-eyebrow">MERCADO LIVRE · BRASIL</p><h1>Mercado da Bola</h1><p>Encontre o próximo nome do seu elenco.</p></div>
+            <div><p className="dashboard-eyebrow">MERCADO ABERTO · BRASIL</p><h1>Mercado da Bola</h1><p>Encontre o próximo nome do seu elenco.</p></div>
             <div className="players-count"><strong>{loading ? "—" : filteredPlayers.length}</strong><span>JOGADORES</span></div>
           </section>
 
           <section className="players-browser" aria-label="Lista de jogadores">
             <div className="player-filters">
-              <label className="player-search"><span>Buscar jogador</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Digite um nome..." /></label>
+              <label className="player-search"><span>Buscar jogador</span><input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Digite um nome..." /></label>
               <div className="player-position-filter" ref={positionSelectRef}>
                 <span id="player-position-label">Posição</span>
-                <button type="button" className="player-position-control" role="combobox" aria-labelledby="player-position-label" aria-haspopup="listbox" aria-controls="player-position-options" aria-expanded={positionOpen} onClick={() => setPositionOpen((open) => !open)}>
-                  <span>{position === "all" ? "Todas as posições" : `${position} · ${positions.find(([code]) => code === position)?.[1]}`}</span><span className="select-chevron" aria-hidden="true">⌄</span>
+                <button type="button" className="player-position-control" role="combobox" aria-labelledby="player-position-label" aria-haspopup="listbox" aria-controls="player-position-options" aria-expanded={positionOpen} onClick={() => { setPositionOpen((open) => !open); setFiltersOpen(false); }}>
+                  <span>{selectedPositions.length === 0 ? "Todas as posições" : `${selectedPositions.length} selecionada${selectedPositions.length === 1 ? "" : "s"}`}</span><span className="select-chevron" aria-hidden="true">⌄</span>
                 </button>
-                {positionOpen && <div id="player-position-options" className="select-options player-position-options" role="listbox" aria-labelledby="player-position-label">
-                  <button type="button" role="option" aria-selected={position === "all"} className="select-option" onClick={() => { setPosition("all"); setPositionOpen(false); }}>Todas as posições</button>
-                  {positions.map(([code, label]) => <button key={code} type="button" role="option" aria-selected={position === code} className="select-option" onClick={() => { setPosition(code); setPositionOpen(false); }}>{code} · {label}</button>)}
+                {positionOpen && <div id="player-position-options" className="select-options player-position-options" role="listbox" aria-labelledby="player-position-label" aria-multiselectable="true">
+                  <button type="button" role="option" aria-selected={selectedPositions.length === 0} className="select-option player-filter-option" onClick={() => { setSelectedPositions([]); setPage(1); }}><span className="player-filter-check" aria-hidden="true">{selectedPositions.length === 0 ? "✓" : ""}</span>Todas as posições</button>
+                  {positions.map(([code, label]) => {
+                    const isSelected = selectedPositions.includes(code);
+                    return <button key={code} type="button" role="option" aria-selected={isSelected} className="select-option player-filter-option" onClick={() => { setSelectedPositions((current) => isSelected ? current.filter((selected) => selected !== code) : [...current, code]); setPage(1); }}><span className="player-filter-check" aria-hidden="true">{isSelected ? "✓" : ""}</span>{positionAbbreviation(code)} · {label}</button>;
+                  })}
+                </div>}
+              </div>
+              <div className="player-position-filter player-multi-filter" ref={filtersSelectRef}>
+                <span id="player-filters-label">Filtros</span>
+                <button type="button" className="player-position-control" role="combobox" aria-labelledby="player-filters-label" aria-haspopup="listbox" aria-controls="player-filter-options" aria-expanded={filtersOpen} onClick={() => { setFiltersOpen((open) => !open); setPositionOpen(false); }}>
+                  <span>{activeFilters.length ? `${activeFilters.length} selecionado${activeFilters.length === 1 ? "" : "s"}` : "Selecionar filtros"}</span><span className="select-chevron" aria-hidden="true">⌄</span>
+                </button>
+                {filtersOpen && <div id="player-filter-options" className="select-options player-filter-options" role="listbox" aria-labelledby="player-filters-label" aria-multiselectable="true">
+                  {playerFilters.map(([value, label]) => {
+                    const isSelected = activeFilters.includes(value);
+                    return <button key={value} type="button" role="option" aria-selected={isSelected} className="select-option player-filter-option" onClick={() => { setActiveFilters((current) => isSelected ? current.filter((filter) => filter !== value) : [...current, value]); setPage(1); }}><span className="player-filter-check" aria-hidden="true">{isSelected ? "✓" : ""}</span>{label}</button>;
+                  })}
+                  {activeFilters.length > 0 && <button type="button" className="player-filter-clear" onClick={() => { setActiveFilters([]); setPage(1); }}>Limpar filtros</button>}
                 </div>}
               </div>
             </div>
@@ -254,8 +336,8 @@ export default function PlayersPage() {
             {error && <p className="status-message status-message-error players-error" role="alert">{error}</p>}
             {loading ? <div className="players-empty-state">Carregando jogadores...</div> : filteredPlayers.length === 0 ? <div className="players-empty-state">Nenhum jogador encontrado com esses filtros.</div> :
               <div className="players-grid">
-                {filteredPlayers.map((player) => <button className="player-card" key={player.id} type="button" aria-haspopup="dialog" aria-label={`Ver detalhes de ${player.short_name}`} onClick={() => setSelectedPlayer(player)}>
-                  <div className="player-card-top"><span className="player-overall">{player.overall}<small>OVR</small></span><div className="player-market-position"><span className="player-position">{player.primary_position}</span><strong>{brlFormatter.format(player.value_brl)}</strong></div></div>
+                {pagePlayers.map((player) => <button className="player-card" key={player.id} type="button" aria-haspopup="dialog" aria-label={`Ver detalhes de ${player.short_name}`} onClick={() => setSelectedPlayer(player)}>
+                  <div className="player-card-top"><span className="player-overall">{player.overall}<small>OVR</small></span><div className="player-market-row"><div className="player-market-finances">{player.value_brl === 0 && player.wage_eur === 0 ? <span className="player-free-label">Livre para contratação</span> : <><span>Valor: <strong>{formatCompactBrl(player.value_brl)}</strong></span><span aria-hidden="true">/</span><span>Salário: <strong>{formatCompactBrl(monthlySalaryInBrl(player.wage_eur))}</strong></span></>}</div><span className="player-position">{positionAbbreviation(player.primary_position)}</span></div></div>
                   <h2>{player.short_name}</h2>
                   <p className="player-card-meta">BR · {player.age} anos · {player.preferred_foot === "left" ? "Canhoto" : "Destro"}</p>
                   <div className="player-potential"><span>Potencial</span><strong>{player.potential}</strong></div>
@@ -265,6 +347,11 @@ export default function PlayersPage() {
                   </div>
                 </button>)}
               </div>}
+            {!loading && filteredPlayers.length > 0 && pageCount > 1 && <nav className="players-pagination" aria-label="Paginação dos jogadores">
+              <button type="button" onClick={() => setPage(activePage - 1)} disabled={activePage === 1}>Anterior</button>
+              <span>Página <strong>{activePage}</strong> de <strong>{pageCount}</strong></span>
+              <button type="button" onClick={() => setPage(activePage + 1)} disabled={activePage === pageCount}>Próxima</button>
+            </nav>}
           </section>
         </div>
       </section>
@@ -273,24 +360,27 @@ export default function PlayersPage() {
         <section className="player-modal-card" role="dialog" aria-modal="true" aria-labelledby="player-modal-name">
           <div className="player-modal-header">
             <div className="player-modal-rating"><strong>{selectedPlayer.overall}</strong><span>OVERALL</span></div>
-            <div className="player-modal-title"><p className="dashboard-eyebrow">BRASIL · {selectedPlayer.primary_position}</p><h2 id="player-modal-name">{selectedPlayer.short_name}</h2><p>{selectedPlayer.age} anos · {selectedPlayer.height_cm} cm · {selectedPlayer.weight_kg} kg</p></div>
+            <div className="player-modal-title"><p className="dashboard-eyebrow">BRASIL · {positionAbbreviation(selectedPlayer.primary_position)}</p><h2 id="player-modal-name">{selectedPlayer.short_name}</h2><p>{selectedPlayer.age} anos · {selectedPlayer.height_cm} cm · {selectedPlayer.weight_kg} kg</p></div>
             <button className="player-modal-close" type="button" aria-label="Fechar detalhes" onClick={() => setSelectedPlayer(null)}><FontAwesomeIcon icon={faXmark} aria-hidden="true" /></button>
           </div>
           <div className="player-modal-overview">
-            <span><strong>{brlFormatter.format(selectedPlayer.value_brl)}</strong> VALOR DE MERCADO</span><span><strong>{selectedPlayer.potential}</strong> POTENCIAL</span><span><strong>{selectedPlayer.weak_foot}★</strong> PÉ RUIM</span><span><strong>{selectedPlayer.skill_moves}★</strong> HABILIDADES</span><span><strong>{selectedPlayer.preferred_foot === "left" ? "E" : "D"}</strong> PÉ</span>
+            <span><strong>{brlFormatter.format(selectedPlayer.value_brl)}</strong> VALOR DE MERCADO</span><span><strong>{monthlySalaryFormatter.format(monthlySalaryInBrl(selectedPlayer.wage_eur))}</strong> SALÁRIO MENSAL</span><span><strong>{selectedPlayer.potential}</strong> POTENCIAL</span><span><strong>{selectedPlayer.weak_foot}★</strong> PÉ RUIM</span><span><strong>{selectedPlayer.skill_moves}★</strong> HABILIDADES</span><span><strong>{selectedPlayer.preferred_foot === "left" ? "Esquerdo" : "Direito"}</strong> PÉ</span>
           </div>
           <div className="player-modal-main-stats">
-            {[ ["Ritmo", selectedPlayer.pace], ["Finalização", selectedPlayer.shooting], ["Passe", selectedPlayer.passing], ["Drible", selectedPlayer.dribbling], ["Defesa", selectedPlayer.defending], ["Físico", selectedPlayer.physic] ].map(([label, score]) => <div key={label} className="player-modal-main-stat"><span>{label}</span><strong>{score}</strong></div>)}
+            {[ ["Ritmo", selectedPlayer.pace], ["Finalização", selectedPlayer.shooting], ["Passe", selectedPlayer.passing], ["Drible", selectedPlayer.dribbling], ["Defesa", selectedPlayer.defending], ["Físico", selectedPlayer.physic], ["Energia", "—"] ].map(([label, score]) => <div key={label} className="player-modal-main-stat"><span>{label}</span><strong>{score}</strong></div>)}
           </div>
           <div className="player-modal-details">
             {detailGroups.map((group) => <section className="player-detail-group" key={group.label}>
               <h3>{group.label}</h3>
-              {group.attributes.map((attribute) => <div className="player-detail-row" key={attribute.key}><span>{attribute.label}</span><strong>{selectedPlayer[attribute.key]}</strong></div>)}
+              {group.attributes.map((attribute) => {
+                const score = selectedPlayer[attribute.key];
+                return <div className="player-detail-row" key={attribute.key}><span>{attribute.label}</span><strong>{typeof score === "number" ? score : "—"}</strong></div>;
+              })}
             </section>)}
           </div>
           <section className="player-preferred-positions" aria-labelledby="player-preferred-positions-title">
             <h3 id="player-preferred-positions-title">POSIÇÕES PREFERIDAS</h3>
-            <div>{selectedPlayer.positions.map((code) => <span className={code === selectedPlayer.primary_position ? "preferred-position-primary" : ""} key={code}>{code} · {positions.find(([positionCode]) => positionCode === code)?.[1] ?? code}</span>)}</div>
+            <div>{selectedPlayer.positions.slice(0, 6).map((code) => <span className={code === selectedPlayer.primary_position ? "preferred-position-primary" : ""} key={code}><strong>{positionAbbreviation(code)}</strong> · {positions.find(([positionCode]) => positionCode === code)?.[1] ?? code}<b>{selectedPlayer.position_overalls[code] ?? "—"}</b></span>)}</div>
           </section>
           <div className="player-modal-footnote">
             <span className="player-info-tip" tabIndex={0} aria-label={`Tipo físico ${bodyTypeLabels[selectedPlayer.body_type] ?? selectedPlayer.body_type}. ${selectedPlayer.body_type === "Lean" ? "Constituição física mais esguia." : selectedPlayer.body_type === "Stocky" ? "Constituição física mais robusta." : "Constituição física equilibrada."}`} data-tooltip={selectedPlayer.body_type === "Lean" ? "Constituição física mais esguia." : selectedPlayer.body_type === "Stocky" ? "Constituição física mais robusta." : "Constituição física equilibrada."}>Tipo Físico: {bodyTypeLabels[selectedPlayer.body_type] ?? selectedPlayer.body_type}</span>

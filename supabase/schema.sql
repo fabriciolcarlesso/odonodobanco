@@ -3,6 +3,7 @@ create table if not exists public.teams (
   user_id uuid not null unique references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 2 and 30),
   primary_color text not null default '#d9fb57' check (primary_color ~ '^#[0-9A-Fa-f]{6}$'),
+  balance_brl bigint not null default 0 check (balance_brl >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
