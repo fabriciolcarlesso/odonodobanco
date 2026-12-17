@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faFutbol, faGaugeHigh, faUsers } from "@fortawesome/free-solid-svg-icons";
+import { faFutbol, faGaugeHigh, faList, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { createSupabaseClient } from "@/lib/supabase";
 
 type Team = { name: string; primary_color: string };
@@ -86,7 +86,11 @@ export default function Dashboard() {
         <p className="dashboard-nav-label">CLUBE</p>
         <nav className="dashboard-nav" aria-label="Navegação do clube">
           <Link className="dashboard-nav-link active" href="/dashboard" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faGaugeHigh} aria-hidden="true" /> Visão geral</Link>
-          <Link className="dashboard-nav-link" href="/meu-time" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Meu time</Link>
+        </nav>
+        <p className="dashboard-nav-label dashboard-nav-section-label">MEU TIME</p>
+        <nav className="dashboard-nav" aria-label="Meu time">
+          <Link className="dashboard-nav-link" href="/escalacao" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faList} aria-hidden="true" /> Escalação</Link>
+          <Link className="dashboard-nav-link" href="/dados-do-time" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Dados do Time</Link>
         </nav>
         <p className="dashboard-nav-label dashboard-nav-section-label">ELENCO</p>
         <nav className="dashboard-nav" aria-label="Navegação do elenco">
@@ -112,8 +116,8 @@ export default function Dashboard() {
             <div className="dashboard-card dashboard-summary-card">
               {loading ? <p className="dashboard-loading-copy">Carregando seu time...</p> : <>
                 {message && <p className="status-message status-message-error" role="alert">{message}</p>}
-                {team ? <div className="team-summary"><span className="team-color-swatch" style={{ backgroundColor: team.primary_color }} aria-hidden="true"/><div><p className="dashboard-eyebrow">TIME CADASTRADO</p><h3>{team.name}</h3><span className="color-value">COR PRINCIPAL · {team.primary_color.toUpperCase()}</span></div></div> : <div className="team-empty"><p>Seu time ainda não tem uma identidade cadastrada.</p><Link className="submit-button" href="/meu-time">Criar meu time <span aria-hidden="true">→</span></Link></div>}
-                {team && <Link className="dashboard-edit-link" href="/meu-time">Editar meu time ↗</Link>}
+                {team ? <div className="team-summary"><span className="team-color-swatch" style={{ backgroundColor: team.primary_color }} aria-hidden="true"/><div><p className="dashboard-eyebrow">TIME CADASTRADO</p><h3>{team.name}</h3><span className="color-value">COR PRINCIPAL · {team.primary_color.toUpperCase()}</span></div></div> : <div className="team-empty"><p>Seu time ainda não tem uma identidade cadastrada.</p><Link className="submit-button" href="/dados-do-time">Criar meu time <span aria-hidden="true">→</span></Link></div>}
+                {team && <Link className="dashboard-edit-link" href="/dados-do-time">Editar meu time ↗</Link>}
               </>}
             </div>
           </section>

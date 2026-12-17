@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faFutbol, faGaugeHigh, faUsers, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faFutbol, faGaugeHigh, faList, faUsers, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { createSupabaseClient } from "@/lib/supabase";
 
 type Player = {
@@ -280,7 +280,11 @@ export default function PlayersPage() {
         <p className="dashboard-nav-label">CLUBE</p>
         <nav className="dashboard-nav" aria-label="Navegação do clube">
           <Link className="dashboard-nav-link" href="/dashboard" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faGaugeHigh} aria-hidden="true" /> Visão geral</Link>
-          <Link className="dashboard-nav-link" href="/meu-time" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Meu time</Link>
+        </nav>
+        <p className="dashboard-nav-label dashboard-nav-section-label">MEU TIME</p>
+        <nav className="dashboard-nav" aria-label="Meu time">
+          <Link className="dashboard-nav-link" href="/escalacao" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faList} aria-hidden="true" /> Escalação</Link>
+          <Link className="dashboard-nav-link" href="/dados-do-time" onClick={() => setMobileSidebarOpen(false)}><FontAwesomeIcon icon={faFutbol} aria-hidden="true" /> Dados do Time</Link>
         </nav>
         <p className="dashboard-nav-label dashboard-nav-section-label">ELENCO</p>
         <nav className="dashboard-nav" aria-label="Navegação do elenco">
